@@ -95,7 +95,7 @@ class RefineFunctions(INVF):
 
         # Two-phase contract: if o==0, it's a size probe — don't write, just return total length.
         if o != 0 and l > 0:
-            if not memory.is_accessible(o, l, True):
+            if not memory.is_accessible(o, l, Accessibility.WRITE):
                 raise PvmError(PANIC)
             memory.write(o, v[f:f + l])
 
@@ -114,7 +114,7 @@ class RefineFunctions(INVF):
     ):
         p = registers[7]
         z = min(registers[8], SEGMENT_SIZE)
-        if memory.is_accessible(address=p, length=z, for_write=True): #TODO: need to change to readable only
+        if memory.is_accessible(p, z):
             # Mocking Utils.zero_padding
             val = ByteArray(memory.read(address=p, length=z))
             if len(val) < SEGMENT_SIZE:
@@ -147,7 +147,9 @@ class RefineFunctions(INVF):
 
         u = Memory()
         try:
-            Program.decode_from(p)
+            _, bytes_read = Program.decode_from(p)
+            if bytes_read > len(p):
+                raise ValueError("program bytes exceed buffer")
             # TODO: Updating the commitment map, need to see how the dict is appended
             context.m[n] = IntegratedPVM(
                 program_code=p, memory=u, instruction_counter=i
@@ -156,13 +158,13 @@ class RefineFunctions(INVF):
             return CONTINUE, gas, registers, memory, context
         except:
             registers[7] = HostStatus.HUH.value
-            return CONTINUE, gas, registers, context, context
+            return CONTINUE, gas, registers, memory, context
 
     @staticmethod
     @INVF.register(9, gas_cost=10)
     def peek(gas: Gas, registers: list, memory: Memory, context: RefineContext):
         [n, o, s, z] = registers[7:11]
-        if not memory.is_accessible(o, z, True):
+        if not memory.is_accessible(o, z, Accessibility.WRITE):
             raise PvmError(PANIC)
         elif n not in context.m:
             registers[7] = HostStatus.WHO.value
@@ -172,7 +174,7 @@ class RefineFunctions(INVF):
             return CONTINUE, gas, registers, memory,context
         else:
             memory.write(o, context.m[n].memory.read(s, z))
-            registers[7] = HostStatus.OK
+            registers[7] = HostStatus.OK.value
             return CONTINUE, gas, registers, memory,context
 
     @staticmethod
@@ -185,7 +187,7 @@ class RefineFunctions(INVF):
         elif n not in context.m:
             registers[7] = HostStatus.WHO.value
             return CONTINUE, gas, registers, memory,context
-        elif not context.m[n].memory.is_accessible(o, z, True):
+        elif not context.m[n].memory.is_accessible(o, z, Accessibility.WRITE):
             registers[7] = HostStatus.OOB.value
             return CONTINUE, gas, registers, memory,context
         else:
@@ -201,8 +203,8 @@ class RefineFunctions(INVF):
             u = context.m[n].memory
             if( 
                 start_p < 16 or 
-                start_p + num_p >= 2 * 32 / PVM_MEMORY_PAGE_SIZE or 
-                (not u.is_accessible(start_p, num_p, Accessibility.NULL) and r > 2)
+                start_p + num_p >= 2**32 / PVM_MEMORY_PAGE_SIZE or
+                (not u.is_accessible(start_p * PVM_MEMORY_PAGE_SIZE, num_p * PVM_MEMORY_PAGE_SIZE, Accessibility.NULL) and r > 2)
                 ):
                 registers[7] = HostStatus.HUH.value
                 return CONTINUE, gas, registers, memory, context
@@ -213,11 +215,11 @@ class RefineFunctions(INVF):
 
                 # Void
                 if r == 0:
-                    u.alter_accessibility(start_p, num_p, Accessibility.NULL)
+                    u.alter_accessibility(start_p * PVM_MEMORY_PAGE_SIZE, num_p * PVM_MEMORY_PAGE_SIZE, Accessibility.NULL)
                 elif r == 1 or r == 3:
-                    u.alter_accessibility(start_p, num_p, Accessibility.READ)
+                    u.alter_accessibility(start_p * PVM_MEMORY_PAGE_SIZE, num_p * PVM_MEMORY_PAGE_SIZE, Accessibility.READ)
                 elif r == 2 or r == 4:
-                    u.alter_accessibility(start_p, num_p, Accessibility.WRITE)
+                    u.alter_accessibility(start_p * PVM_MEMORY_PAGE_SIZE, num_p * PVM_MEMORY_PAGE_SIZE, Accessibility.WRITE)
 
                 context.m[n].memory = u
                 registers[7] = HostStatus.OK.value
@@ -230,7 +232,7 @@ class RefineFunctions(INVF):
     @INVF.register(12, gas_cost=10)
     def invoke(gas: Gas, registers: list, memory: Memory, context: RefineContext):
         [n, o] = registers[7:9]
-        if not memory.is_accessible(o, 112, True):
+        if not memory.is_accessible(o, 112, Accessibility.WRITE):
             raise PvmError(PANIC)
         if n not in context.m:
             registers[7] = HostStatus.WHO.value
@@ -241,34 +243,35 @@ class RefineFunctions(INVF):
         g, _ = U64.decode_from(bytes(m_array[0]))
         # TODO: Concat fix: https://github.com/gavofyork/graypaper/pull/438/files#diff-41f3b6a0435c4f16eceda600672b2e6a38411745d9f0277a9bffdf25911d5287
         w = [U64.decode_from(bytes(m_array[i]))[0] for i in range(1, 14)]
+        program, _ = Program.decode_from(context.m[n].program_code)
         [c, i_dash, g_dash, w_dash, u_dash] = PVM.execute(
-            context.m[n].program_code,
+            program,
             context.m[n].instruction_counter,
             g,
             w,
             context.m[n].memory,
         )
-        memory.write(o, g_dash.encode() + w_dash.encode())
+        memory.write(o, U64(g_dash).encode() + b''.join(U64(r).encode() for r in w_dash))
         context.m[n].memory = u_dash
         if c == ExecutionStatus.HOST:
             context.m[n].instruction_counter = i_dash + 1
-            registers[7] = U64(ExecutionStatus.HOST)  # NOTE: Saving the ExecValu on register[7]
+            registers[7] = U64(ExecutionStatus.HOST.value.code)
             registers[8] = c.value.register
             return CONTINUE, gas, registers, memory, context
         else:
             context.m[n].instruction_counter = i_dash
             if c == ExecutionStatus.PAGE_FAULT:
-                registers[7] = U64(ExecutionStatus.PAGE_FAULT)
+                registers[7] = U64(ExecutionStatus.PAGE_FAULT.value.code)
                 registers[8] = c.value.register
                 return CONTINUE, gas, registers, memory, context
             elif c == ExecutionStatus.OUT_OF_GAS:
-                registers[7] = U64(ExecutionStatus.OUT_OF_GAS)
+                registers[7] = U64(ExecutionStatus.OUT_OF_GAS.value.code)
                 return CONTINUE, gas, registers, memory, context
             elif c == ExecutionStatus.PANIC:
-                registers[7] = U64(ExecutionStatus.PANIC)
+                registers[7] = U64(ExecutionStatus.PANIC.value.code)
                 return CONTINUE, gas, registers, memory, context
             elif c == ExecutionStatus.HALT:
-                registers[7] = U64(ExecutionStatus.HALT)
+                registers[7] = U64(ExecutionStatus.HALT.value.code)
                 return CONTINUE, gas, registers, memory, context
 
     @staticmethod

@@ -83,11 +83,9 @@ class GeneralFunctions(INVF):
         o: Optional[OperandTuples],
         t: Optional[DeferredTransfers],
     ):
-        fetch_type = registers[10]
-
-        logger.info("Host call: fetch", fetch_type=fetch_type, item_index=item_index)
-
         w10 = registers[10]
+
+        logger.info("Host call: fetch", extra={"fetch_type": int(w10), "item_index": int(item_index)})
         w11 = registers[11]
         w12 = registers[12]
         v = None
@@ -141,10 +139,10 @@ class GeneralFunctions(INVF):
             and w12 < len(extrinsics[int(w11)])
         ):
             v = extrinsics[w11][int(w12)]
-            logger.debug("Fetch: returning extrinsic data", w11=w11, w12=w12)
+            logger.debug("Fetch: returning extrinsic data", extra={"w11": int(w11), "w12": int(w12)})
         elif w10 == 4 and item_index is not None and w11 < len(extrinsics[item_index]):
             v = extrinsics[item_index][w11]
-            logger.debug("Fetch: returning item extrinsic", item_index=item_index, w11=w11)
+            logger.debug("Fetch: returning item extrinsic", extra={"item_index": int(item_index), "w11": int(w11)})
         elif (
             w10 == 5
             and item_index is not None
@@ -152,10 +150,10 @@ class GeneralFunctions(INVF):
             and w12 < len(import_segments[w11])
         ):
             v = import_segments[w11][w12]
-            logger.debug("Fetch: returning import segment", w11=w11, w12=w12)
+            logger.debug("Fetch: returning import segment", extra={"w11": int(w11), "w12": int(w12)})
         elif w10 == 6 and item_index is not None and w11 < len(import_segments[item_index]):
             v = import_segments[item_index][w11]
-            logger.debug("Fetch: returning item import segment", item_index=item_index, w11=w11)
+            logger.debug("Fetch: returning item import segment", extra={"item_index": int(item_index), "w11": int(w11)})
         elif package is not None:
 
             def s_cap(w: WorkItem):
@@ -186,31 +184,31 @@ class GeneralFunctions(INVF):
                 v = Uint(len(package.items)).encode()
                 for item in package.items:
                     v += s_cap(item)
-                logger.debug("Fetch: returning all item summaries", item_count=len(package.items))
+                logger.debug("Fetch: returning all item summaries", extra={"item_count": len(package.items)})
             elif w10 == 12 and w11 < len(package.items):
                 v = s_cap(package.items[w11])
-                logger.debug("Fetch: returning item summary", item_index=w11)
+                logger.debug("Fetch: returning item summary", extra={"item_index": int(w11)})
             elif w10 == 13 and w11 < len(package.items):
                 v = package.items[w11].payload
-                logger.debug("Fetch: returning item payload", item_index=w11)
+                logger.debug("Fetch: returning item payload", extra={"item_index": int(w11)})
         elif o is not None:
             if w10 == 14:
                 v = o.encode()
                 logger.debug("Fetch: returning o data")
             elif w10 == 15 and w11 < len(o):
                 v = o[w11].encode()
-                logger.debug("Fetch: returning o item", index=w11)
+                logger.debug("Fetch: returning o item", extra={"index": int(w11)})
         elif t is not None:
             if w10 == 16:
                 v = t.encode()
                 logger.debug("Fetch: returning t data")
             elif w10 == 17 and w11 < len(t):
                 v = t[w11].encode()
-                logger.debug("Fetch: returning t item", index=w11)
+                logger.debug("Fetch: returning t item", extra={"index": int(w11)})
 
         if v is None:
             registers[7] = HostStatus.NONE.value
-            logger.debug("Fetch: no data found for request", fetch_type=w10)
+            logger.debug("Fetch: no data found for request", extra={"fetch_type": int(w10)})
             return CONTINUE, gas, registers, memory, context
 
         memory_start = int(registers[7])
@@ -220,8 +218,7 @@ class GeneralFunctions(INVF):
         if not memory.is_accessible(memory_start, l, Accessibility.WRITE):
             logger.error(
                 "Fetch: memory not accessible for write",
-                memory_start=memory_start,
-                required_size=l,
+                extra={"memory_start": memory_start, "required_size": l},
             )
             raise PvmError(PANIC)
 
@@ -230,9 +227,7 @@ class GeneralFunctions(INVF):
 
         logger.debug(
             "Fetch: data written to memory",
-            memory_start=memory_start,
-            data_length=len(v),
-            written_length=l,
+            extra={"memory_start": memory_start, "data_length": len(v), "written_length": l},
         )
 
         return CONTINUE, gas, registers, memory, context
@@ -255,10 +250,12 @@ class GeneralFunctions(INVF):
 
         logger.debug(
             "Host call: lookup",
-            lookup_key=lookup_key,
-            hash_addr=hash_addr,
-            output_addr=output_addr,
-            service_index=int(service_index),
+            extra={
+                "lookup_key": lookup_key,
+                "hash_addr": hash_addr,
+                "output_addr": output_addr,
+                "service_index": int(service_index),
+            },
         )
 
         a: None | AccountData = None
@@ -271,12 +268,12 @@ class GeneralFunctions(INVF):
         if not memory.is_accessible(hash_addr, 32):
             logger.error(
                 "Host call lookup: memory not accessible to read preimage key",
-                hash_addr=hash_addr
+                extra={"hash_addr": hash_addr},
             )
             raise PvmError(PANIC)
 
         hash_key = OpaqueHash(memory.read(int(hash_addr), 32))
-        if a is not None and a.preimages[hash_key]:
+        if a is not None and a.preimages.get(hash_key):
             # Directly get data
             v = a.preimages[hash_key]
             if not v:
@@ -289,8 +286,7 @@ class GeneralFunctions(INVF):
             if not memory.is_accessible(output_addr, l, Accessibility.WRITE):
                 logger.error(
                     "Host call lookup: memory not accessible for output",
-                    output_addr=output_addr,
-                    required_size=l,
+                    extra={"output_addr": output_addr, "required_size": l},
                 )
                 raise PvmError(PANIC)
 
@@ -298,16 +294,14 @@ class GeneralFunctions(INVF):
             memory.write(output_addr, v[f:f+l])
             logger.debug(
                 "Host call lookup: value found",
-                lookup_key=lookup_key,
-                value_length=len(v),
-                returned_length=l,
+                extra={"lookup_key": lookup_key, "value_length": len(v), "returned_length": l},
             )
             return CONTINUE, gas, registers, memory, context
         else:
             registers[7] = HostStatus.NONE.value
             logger.debug(
                 "Host call lookup: account or preimage",
-                lookup_key=lookup_key,
+                extra={"lookup_key": lookup_key},
             )
             return CONTINUE, gas, registers, memory, context
 
@@ -375,11 +369,12 @@ class GeneralFunctions(INVF):
         memory: Memory,
         context: Optional[Any],
         service_data: AccountData,
-        service_index: ServiceId,
+        service_index: ServiceId
     ):
         # Get key,value start,end
         [ko, kz, vo, vz] = registers[7 : 7 + 4]
 
+        #  read the key from pvm memory, check accessibility
         if not memory.is_accessible(ko, kz):
             logger.error(
                 "Host call write: memory not accessible for key",
@@ -393,24 +388,30 @@ class GeneralFunctions(INVF):
         # state.store.save_n_clear_cache()
 
         k = Bytes(memory.read(ko, kz))
-        
-        a = service_data.storage
 
+        # check the previos value (for return)
+        a = service_data.storage
         curr_value = a.get(k)
         storage_len = len(curr_value) if curr_value else HostStatus.NONE.value
+
         if vz == 0:
             a.__delitem__(k)
             logger.debug("Host call write: storage key deleted", extra={"storage_key": k.hex()[:16] + "..."})
+
         elif memory.is_accessible(vo, vz, Accessibility.READ):
+            # Normal write: read value from PVM memory, store it
             pre_data = a.get(k)  # Use get() to avoid KeyError
             a[k] = Bytes(memory.read(vo, vz))
+
+            # Balance check — storage costs tokens
             if service_data.service.t > service_data.service.balance:
-                # state.store.clear()
+                # ROLLBACK! Can't afford this storage
                 registers[7] = HostStatus.FULL.value
+                # state.store.clear()
                 if pre_data is None:
                     del a[k]
                 else:
-                    a[k] = pre_data
+                    a[k] = pre_data  # restore previous value
                 logger.warning("Host call write: storage full", extra={"storage_key": k.hex()[:16] + "..."})
                 return CONTINUE, gas, registers, memory, context
         else:
@@ -418,9 +419,9 @@ class GeneralFunctions(INVF):
                 "Host call write: memory not accessible for value",
                 extra={"value_offset": vo, "value_size": vz},
             )
-            raise PvmError(PANIC)
+            raise PvmError(PANIC) # can't read value from memory
 
-        registers[7] = storage_len
+        registers[7] = storage_len     # previous value length, or HOST_NONE if new key
         return CONTINUE, gas, registers, memory, context
 
     @staticmethod

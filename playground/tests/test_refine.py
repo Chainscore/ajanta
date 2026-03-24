@@ -15,9 +15,9 @@ def test_refine(caplog):
     import logging
     caplog.set_level(logging.DEBUG)
     
-    code = open(os.path.join(os.path.dirname(__file__), "../../build/service.pvm"), "rb").read()
+    code = open(os.path.join(os.path.dirname(__file__), "../../build/hello.pvm"), "rb").read()
     # Prepare arguments
-    payload = b'Kartik'
+    payload = b'Dikshant'
     service_id = ServiceId(0)
     
     account_metadata = AccountMetadata(
@@ -53,7 +53,7 @@ def test_refine(caplog):
     work_package = WorkPackage(
         auth_code_host=ServiceId(0),
         authorization=Bytes(b""),
-        authorizer=Authorizer(code_hash=OpaqueHash(Hash.blake2b(code)), 
+        authorizer=Authorizer(code_hash=OpaqueHash(Hash.blake2b(code)),
                               params=Bytes(b"")),
         context=RefineContext.empty(),
         items=WorkItems([work_item])

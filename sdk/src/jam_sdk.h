@@ -41,6 +41,7 @@
 #include "jam_str.h"
 #include "jam_log.h"
 #include "jam_codec.h"
+#include "jam_fetch.h"
 #include "jam_storage.h"
 #include "jam_state.h"
 #include "jam_service.h"

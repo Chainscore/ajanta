@@ -18,6 +18,9 @@
 // Include the codec implementation
 #include "jam_codec.c"
 
+// Include the fetch host call helpers
+#include "jam_fetch.c"
+
 // Include the storage module
 #include "jam_storage.c"
 

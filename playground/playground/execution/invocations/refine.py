@@ -63,7 +63,15 @@ class PsiR(InvocationProtocol):
                     "o": None,
                     "t": None,
                 },
-            ),
+            ),  # fetch
+            2: (
+                GeneralFunctions,
+                {
+                    "service_data": service_data,
+                    "service_index": self.wi.service,
+                    "accounts": state.delta,
+                },
+            ), # lookup preimage
             3: (
                 GeneralFunctions,
                 {
@@ -79,6 +87,13 @@ class PsiR(InvocationProtocol):
                     "service_index": self.wi.service,
                 },
             ),  # write storage
+            5: (
+                GeneralFunctions,
+                {
+                    "service_index": self.wi.service,
+                    "accounts": state.delta,
+                },
+            ),  # info
             6: (
                 RefineFunctions,
                 {
@@ -86,7 +101,7 @@ class PsiR(InvocationProtocol):
                     "delta": state.delta,
                     "timeslot": self.work_package.context.lookup_anchor_slot,
                 },
-            ), # Historial lookup 
+            ), # Historial lookup
             7: (RefineFunctions, {"export_segment_offset": self.e_offset}),
             8: (RefineFunctions, {}),
             9: (RefineFunctions, {}),

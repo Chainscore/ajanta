@@ -14,7 +14,6 @@ jam_refine_result_t jam_hook_refine(
     LOG_UINT("item_index", item_index);
     LOG_UINT("service_id", service_id);
     LOG_UINT("payload_len", payload_len);
-    
     // Log payload as string if printable
     if (payload_len > 0 && payload_len < 100) {
         LOG_BYTES("payload", payload, payload_len);
@@ -22,7 +21,42 @@ jam_refine_result_t jam_hook_refine(
     
     // Log work package hash as hex
     LOG_HEX("wp_hash", work_package_hash, JAM_HASH_SIZE);
-    
+
+    // --- Fetch test ---
+
+    // 1. Entropy
+    uint8_t entropy[32];
+    uint64_t entropy_len = fetch_entropy(entropy);
+    if (entropy_len == HOST_NONE) {
+        LOG_WARN("fetch_entropy: not available");
+    } else {
+        LOG_HEX("entropy", entropy, 32);
+
+    // 2. Protocol constants
+    jam_constants_t consts;
+    uint64_t consts_len = fetch_constants(&consts);
+    if (consts_len == HOST_NONE) {
+        LOG_WARN("fetch_constants: not available");
+    } else {
+        LOG_UINT("consts.core_count", consts.c);
+        LOG_UINT("consts.refine_gas", consts.g_r);
+        LOG_UINT("consts.validators", consts.v);
+        LOG_UINT("consts.memo_size",  consts.w_t);
+    }
+
+    // 3. This item's payload via fetch (cross-check with the payload arg)
+    static uint8_t fetched_payload[128];
+    uint64_t fetched_len = fetch_item_payload(item_index, fetched_payload, sizeof(fetched_payload));
+    if (fetched_len == HOST_NONE) {
+        LOG_WARN("fetch_item_payload: not available");
+    } else {
+        LOG_UINT("fetched_payload_len", fetched_len);
+        if (fetched_len > 0 && fetched_len < 100) {
+            LOG_BYTES("fetched_payload", fetched_payload, fetched_len);
+        }
+    }
+    } // end entropy else
+
     // --- Storage test ---
     char key[] = "mykey";
     char value[] = "myvalue";
