@@ -74,7 +74,7 @@ class PsiA(InvocationProtocol):
             ),
             5: (GeneralFunctions, {"service_index": xs, "accounts": delta}),  # info
             # bless (Updates previlaged accounts)
-            14: (AccumulateFunctions, {}),
+            14: (AccumulateFunctions, {"service_id : xs"}),
             # assign (Updates authorizer_keys/Phi)
             15: (AccumulateFunctions, {}),
             # designate (Updates validator_keys/Iota)

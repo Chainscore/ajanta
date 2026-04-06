@@ -41,11 +41,18 @@ logging.getLogger("pvm").setLevel(logging.DEBUG)
 code_path = os.path.join(os.path.dirname(__file__), '../../fetch_test.pvm')
 code = open(code_path, 'rb').read()
 
-sid = ServiceId(0)
+service_id = ServiceId(0)
 meta = AccountMetadata(
-    code_hash=Bytes[32](32), balance=Balance(10**12), gratis_offset=Balance(100),
-    gas_limit=Gas(0), min_gas=Gas(0), created_at=TimeSlot(0), accumulated_at=TimeSlot(0),
-    parent_service=ServiceId(1), num_i=Uint[32](0), num_o=Uint[64](0)
+    code_hash=Bytes[32](32),
+    balance=Balance(10**12),
+    gratis_offset=Balance(100),
+    gas_limit=Gas(0),
+    min_gas=Gas(0),
+    created_at=TimeSlot(0),
+    accumulated_at=TimeSlot(0),
+    parent_service=ServiceId(1),
+    num_i=Uint[32](0),
+    num_o=Uint[64](0)
 )
 
 
@@ -54,14 +61,14 @@ def make_state():
     state.delta.clear()
     acc = AccountData(service=meta)
     acc.historical_lookup = MagicMock(return_value=Bytes(code))
-    state.delta[sid] = acc
+    state.delta[service_id] = acc
 
 
 def run(payload: bytes, auth_trace: bytes = b'') -> bytes:
     """Execute refine for fetch_test.pvm with the given payload."""
     make_state()
     wi = WorkItem(
-        service=sid,
+        service=service_id,
         code_hash=OpaqueHash(bytes(32)),
         refine_gas_limit=Gas(10_000_000),
         accumulate_gas_limit=Gas(10_000_000),

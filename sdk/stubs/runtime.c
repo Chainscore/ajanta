@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "../src/polkavm_guest.h"
+#include "../src/jam_pvm.h"
 
 
 POLKAVM_IMPORT_WITH_INDEX(0, uint64_t, _gas);
@@ -9,8 +10,8 @@ uint64_t gas(void) { return _gas(); }
 
 // ----- index 1: fetch ----
 // r7=out_ptr  r8=offset  r9=out_len  r10=fetch_type  r11=aux1  r12=aux2
-POLKAVM_IMPORT_WITH_INDEX(1, uint64_t, _fetch, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
-uint64_t fetch(void *out, uint64_t offset, uint64_t out_len, uint64_t fetch_type, uint64_t aux1, uint64_t aux2) {
+POLKAVM_IMPORT_WITH_INDEX(1, uint64_t, _fetch, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);             // This macro tells the PVM: "when I call _fetch, trigger ecalli 1"
+uint64_t fetch(void *out, uint64_t offset, uint64_t out_len, uint64_t fetch_type, uint64_t aux1, uint64_t aux2) {       // This wrapper casts pointers to uint64_t (because registers are 64-bit numbers)
     return _fetch((uint64_t)out, offset, out_len, fetch_type, aux1, aux2);
 }
 
@@ -99,6 +100,21 @@ uint64_t machine_invoke(uint64_t machine_id, void* regs) {
 POLKAVM_IMPORT_WITH_INDEX(13, uint64_t, _machine_expunge, uint64_t);
 uint64_t machine_expunge(uint64_t machine_id) {
     return _machine_expunge(machine_id);
+}
+
+
+// ----- index 14: bless (accumulate only) ----
+// r7=manager_service  r8=assign_services_ptr  r9=validator_service
+// r10=gas_pairs_ptr   r11=pair_count
+POLKAVM_IMPORT_WITH_INDEX(14, uint64_t, _bless, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t bless(
+    uint64_t manager_service,
+    const uint32_t* assign_services,
+    uint64_t validator_service,
+    const jam_bless_pair_t* gas_pairs,
+    uint64_t pair_count
+) {
+    return _bless(manager_service, (uint64_t)assign_services, validator_service, (uint64_t)gas_pairs, pair_count);
 }
 
 

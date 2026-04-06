@@ -178,6 +178,42 @@ uint64_t machine_invoke(uint64_t machine_id, void* regs);
 // returns:    machine_id on success, or HOST_WHO if not found
 uint64_t machine_expunge(uint64_t machine_id);
 
+// --- Accumulation Host Calls (indices 14-26) -----------------------------
+
+// Packed record used by bless() for chi_z / always-accumulate entries.
+// Each record must occupy exactly 12 bytes in memory:
+//   [0..3]   service_id (u32 little-endian)
+//   [4..11]  gas        (u64 little-endian)
+typedef struct __attribute__((packed)) {
+    uint32_t service_id;
+    uint64_t gas;
+} jam_bless_pair_t;
+
+// Index 14: Bless (accumulate only)
+// Update the privileged-service tuple chi = (chi_m, chi_a, chi_v, chi_z).
+//
+// NOTE:
+// The graypaper draft 0.7.1 describes bless as [m, a, v, r, o, n], where `r`
+// would update chi_r. The local playground runtime in this repository
+// currently implements only [m, a, v, o, n] and does not model chi_r.
+// This binding intentionally matches the local runtime so compiled services
+// work with the repository's current accumulation engine.
+//
+// manager_service:   new chi_m service id
+// assign_services:   pointer to CORE_COUNT x u32 service ids (chi_a)
+// validator_service: new chi_v service id
+// gas_pairs:         pointer to pair_count x jam_bless_pair_t records (chi_z)
+// pair_count:        number of 12-byte records in gas_pairs
+// returns:           HOST_OK on success, HOST_WHO for invalid ids,
+//                    HOST_HUH for privilege mismatch
+uint64_t bless(
+    uint64_t manager_service,
+    const uint32_t* assign_services,
+    uint64_t validator_service,
+    const jam_bless_pair_t* gas_pairs,
+    uint64_t pair_count
+);
+
 // Index 100: Log (raw)
 void log_raw(uint64_t level, const void* target, uint64_t target_len, const void* message, uint64_t message_len);
 

@@ -165,7 +165,7 @@ class GeneralFunctions(INVF):
                     + w.export_count.encode()
                     + U16(len(w.import_segments)).encode()
                     + U16(len(w.extrinsic)).encode()
-                    + U32(len(w.payload))
+                    + U32(len(w.payload)).encode()
                 )
 
             if w10 == 7:
